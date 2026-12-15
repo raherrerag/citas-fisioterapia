@@ -3,7 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#587863" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Citas Fisio" />
   <title>Citas Fisioterapia — Gestión de Clínica</title>
+
+  <!-- PWA: Manifiesto e iconos -->
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
 
   <!-- Tipografías Google Fonts: Bebas Neue para títulos, Inter para textos -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1657,6 +1667,36 @@
       border-radius: 50%;
     }
 
+    .waitlist-banner {
+      background: var(--terracotta-light);
+      border: 1px solid rgba(200, 121, 91, 0.35);
+      border-radius: var(--radius-md);
+      padding: 11px 14px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .offline-pill {
+      display: none;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      background: #FEF5E7;
+      color: #9A6315;
+      border: 1px solid #F7DCB4;
+    }
+
+    .offline-pill.show {
+      display: inline-flex;
+    }
+
     .switch input:checked + .slider {
       background-color: var(--sage);
     }
@@ -1736,10 +1776,14 @@
             <div class="topbar-subtitle" id="topbarSubtitle">Citas Fisioterapia</div>
           </div>
         </div>
-        <button class="btn btn-primary btn-sm" id="topbarNewApptBtn">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          Nueva cita
-        </button>
+        <div style="display:flex; align-items:center; gap:8px; flex-shrink:0">
+          <span class="offline-pill" id="offlineBadge">Sin conexión</span>
+          <button class="btn btn-outline btn-sm" id="topbarInstallBtn" style="display:none">Instalar app</button>
+          <button class="btn btn-primary btn-sm" id="topbarNewApptBtn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Nueva cita
+          </button>
+        </div>
       </header>
 
       <main class="content-container">
@@ -1760,13 +1804,17 @@
               <span id="agendaHumanDate" style="font-weight:600; font-size:0.88rem; color:var(--text-secondary)"></span>
             </div>
 
-            <div class="segmented" role="tablist" aria-label="Modo de vista de agenda">
-              <button class="segmented-btn active" data-agenda-mode="day">Día</button>
-              <button class="segmented-btn" data-agenda-mode="week">Semana</button>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap">
+              <button class="btn btn-outline btn-sm" id="btnAgendaWaitlist">+ Lista de espera</button>
+              <div class="segmented" role="tablist" aria-label="Modo de vista de agenda">
+                <button class="segmented-btn active" data-agenda-mode="day">Día</button>
+                <button class="segmented-btn" data-agenda-mode="week">Semana</button>
+              </div>
             </div>
           </div>
 
           <div class="agenda-legend" id="agendaLegend"></div>
+          <div id="agendaWaitlistBanner"></div>
           <div id="agendaContainer"></div>
         </section>
 
@@ -1797,7 +1845,9 @@
             <div class="segmented">
               <button class="segmented-btn active" data-client-filter="all">Todos</button>
               <button class="segmented-btn" data-client-filter="recover">Para recuperar (+30 días)</button>
+              <button class="segmented-btn" data-client-filter="waitlist" id="tabWaitlistBtn">Lista de espera</button>
             </div>
+            <button class="btn btn-accent btn-sm" id="btnAddWaitlist">+ Lista de espera</button>
           </div>
           <div id="clientsListContainer"></div>
         </section>
@@ -1878,6 +1928,20 @@
                   Cargar datos de ejemplo
                 </button>
                 <button class="btn btn-danger" id="btnClearData">Vaciar datos</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="section-title">Aplicación móvil (PWA) y modo sin conexión</h2>
+                <span class="pill-tag" id="pwaStatusTag">Verificando...</span>
+              </div>
+              <p style="font-size:0.88rem; color:var(--text-secondary); margin-bottom:14px">
+                Instala Citas Fisioterapia en tu móvil u ordenador con su icono propio. Los datos se guardan localmente en tu dispositivo y el Service Worker cachea la app para trabajar sin conexión.
+              </p>
+              <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center">
+                <button class="btn btn-primary" id="btnInstallPwaSettings">Instalar como app</button>
+                <span id="pwaModeHint" style="font-size:0.8rem; color:var(--text-muted)"></span>
               </div>
             </div>
           </div>
@@ -2104,7 +2168,8 @@
           services: [],
           professionals: [],
           clients: [],
-          appointments: []
+          appointments: [],
+          waitlist: []
         };
       }
 
@@ -2123,7 +2188,8 @@
             services: Array.isArray(parsed.services) ? parsed.services : [],
             professionals: Array.isArray(parsed.professionals) ? parsed.professionals : [],
             clients: Array.isArray(parsed.clients) ? parsed.clients : [],
-            appointments: Array.isArray(parsed.appointments) ? parsed.appointments : []
+            appointments: Array.isArray(parsed.appointments) ? parsed.appointments : [],
+            waitlist: Array.isArray(parsed.waitlist) ? parsed.waitlist : []
           };
         } catch (err) {
           console.error('Error al cargar localStorage:', err);
@@ -2493,6 +2559,13 @@
           sBadge.style.display = 'none';
           bBadge.style.display = 'none';
         }
+
+        const wlTab = document.getElementById('tabWaitlistBtn');
+        if (wlTab) {
+          wlTab.textContent = state.waitlist.length > 0
+            ? `Lista de espera (${state.waitlist.length})`
+            : 'Lista de espera';
+        }
       }
 
       function renderActiveView() {
@@ -2530,6 +2603,30 @@
             ${escapeHtml(p.name)}
           </span>
         `).join('');
+
+        // Banner de lista de espera para el día seleccionado
+        const bannerEl = document.getElementById('agendaWaitlistBanner');
+        const dayWaitlist = getWaitlistForDate(uiState.selectedDate);
+        if (bannerEl) {
+          if (dayWaitlist.length > 0) {
+            bannerEl.innerHTML = `
+              <div class="waitlist-banner">
+                <div style="font-size:0.86rem">
+                  <strong style="color:var(--terracotta-dark)">Lista de espera (${dayWaitlist.length}):</strong>
+                  ${dayWaitlist.map(w => escapeHtml(w.clientName)).join(', ')} esperando cita el <span class="tabular">${formatDateES(uiState.selectedDate)}</span>.
+                </div>
+                <div style="display:flex; gap:8px">
+                  <button type="button" class="btn btn-accent btn-sm" id="btnViewDayWaitlist">Ver lista</button>
+                </div>
+              </div>
+            `;
+            document.getElementById('btnViewDayWaitlist').addEventListener('click', () => {
+              openDayWaitlistSummaryModal(uiState.selectedDate);
+            });
+          } else {
+            bannerEl.innerHTML = '';
+          }
+        }
 
         // Estado inicial vacío si faltan profesionales o servicios
         if (state.professionals.length === 0 || state.services.length === 0) {
@@ -2857,7 +2954,7 @@
         const todayISO = toISODate(new Date());
         const defaultDate = existingAppt ? existingAppt.date : (prefill.date || (uiState.selectedDate >= todayISO ? uiState.selectedDate : todayISO));
         const defaultProId = existingAppt ? existingAppt.professionalId : (prefill.professionalId || state.professionals[0].id);
-        const defaultServiceId = existingAppt ? existingAppt.serviceId : state.services[0].id;
+        const defaultServiceId = existingAppt ? existingAppt.serviceId : (prefill.serviceId || state.services[0].id);
         let selectedTime = existingAppt ? existingAppt.startTime : (prefill.startTime || '');
 
         const clientDatalist = state.clients
@@ -3044,8 +3141,10 @@
 
           const srv = state.services.find(s => s.id === draft.serviceId);
           const client = ensureClientFromAppointment(draft.clientName, draft.clientPrefix, draft.clientPhone);
+          let cancelledAppt = null;
 
           if (isEdit) {
+            const prevStatus = existingAppt.status;
             Object.assign(existingAppt, {
               clientId: client.id,
               clientName: client.name,
@@ -3062,6 +3161,9 @@
               status: draft.status,
               notes: draft.notes
             });
+            if (prevStatus !== 'cancelada' && draft.status === 'cancelada') {
+              cancelledAppt = existingAppt;
+            }
             showToast('Cita actualizada correctamente.', 'success');
           } else {
             state.appointments.push({
@@ -3082,6 +3184,9 @@
               notes: draft.notes,
               createdAt: new Date().toISOString()
             });
+            if (prefill.waitlistId) {
+              state.waitlist = state.waitlist.filter(w => w.id !== prefill.waitlistId);
+            }
             uiState.selectedDate = draft.date;
             showToast('Cita agendada con éxito.', 'success');
           }
@@ -3089,6 +3194,9 @@
           saveState();
           closeModal();
           renderActiveView();
+          if (cancelledAppt) {
+            checkWaitlistOnCancel(cancelledAppt);
+          }
         });
       }
 
@@ -3155,11 +3263,15 @@
                 return;
               }
             }
+            const prevStatus = appt.status;
             appt.status = newStatus;
             saveState();
             closeModal();
             renderActiveView();
             showToast(`Cita marcada como "${STATUS_LABELS[newStatus]}".`, 'success');
+            if (prevStatus !== 'cancelada' && newStatus === 'cancelada') {
+              checkWaitlistOnCancel(appt);
+            }
           });
         });
 
@@ -3448,11 +3560,369 @@
       }
 
       /* =======================================================================
+         LISTA DE ESPERA Y AVISO AUTOMÁTICO AL CANCELAR UNA CITA
+         ======================================================================= */
+      const TIME_PREF_LABELS = {
+        cualquiera: 'Cualquier horario',
+        manana: 'Mañana (antes 14:00)',
+        tarde: 'Tarde (desde 14:00)'
+      };
+
+      function getWaitlistForDate(dateISO, preferredProId = null) {
+        return state.waitlist
+          .filter(w => w.date === dateISO)
+          .sort((a, b) => {
+            if (preferredProId) {
+              const aMatch = a.professionalId === preferredProId ? 2 : (a.professionalId === 'any' ? 1 : 0);
+              const bMatch = b.professionalId === preferredProId ? 2 : (b.professionalId === 'any' ? 1 : 0);
+              if (aMatch !== bMatch) return bMatch - aMatch;
+            }
+            return (a.createdAt || '').localeCompare(b.createdAt || '');
+          });
+      }
+
+      function buildWaitlistWhatsAppLink(entry, freedAppt = null) {
+        const digits = normalizePhone(entry.clientPrefix, entry.clientPhone).replace(/\D/g, '');
+        const msg = freedAppt
+          ? `Hola ${entry.clientName}, ¡buenas noticias! Se ha liberado una cita el ${formatDateES(freedAppt.date)} a las ${freedAppt.startTime} h en ${state.config.businessName}. Estabas en nuestra lista de espera, ¿te gustaría reservarla?`
+          : `Hola ${entry.clientName}, te escribimos de ${state.config.businessName} respecto a tu solicitud en lista de espera para el ${formatDateES(entry.date)}.`;
+        return `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
+      }
+
+      function openWaitlistModal(prefillDate = null) {
+        if (state.services.length === 0) {
+          showToast('Crea al menos un servicio antes de apuntar en lista de espera.', 'error');
+          return;
+        }
+        const todayISO = toISODate(new Date());
+        const defDate = prefillDate && prefillDate >= todayISO ? prefillDate : (uiState.selectedDate >= todayISO ? uiState.selectedDate : todayISO);
+        const clientDatalist = state.clients
+          .map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.phonePrefix)} ${escapeHtml(c.phone)}</option>`)
+          .join('');
+        const prefixOptions = PHONE_PREFIXES.map(p => `<option value="${p.code}" ${p.code === '+34' ? 'selected' : ''}>${p.label}</option>`).join('');
+        const serviceOptions = state.services.map(s => `<option value="${s.id}">${escapeHtml(s.name)} (${s.duration} min)</option>`).join('');
+        const proOptions = `<option value="any">Cualquier profesional</option>` + state.professionals.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+
+        openModal({
+          title: 'Añadir a lista de espera',
+          bodyHtml: `
+            <form id="waitlistForm" class="form-grid">
+              <div id="wlError"></div>
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="wlName">Nombre del cliente</label>
+                  <input type="text" id="wlName" class="input" list="wlClientsList" placeholder="Ej. Carlos Gómez" required />
+                  <datalist id="wlClientsList">${clientDatalist}</datalist>
+                </div>
+                <div class="field">
+                  <label for="wlPhone">Teléfono (WhatsApp)</label>
+                  <div class="phone-group">
+                    <select id="wlPrefix" class="select">${prefixOptions}</select>
+                    <input type="tel" id="wlPhone" class="input tabular" placeholder="612345678" required />
+                  </div>
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="wlDate">Día deseado</label>
+                  <input type="date" id="wlDate" class="input tabular" value="${defDate}" min="${todayISO}" required />
+                </div>
+                <div class="field">
+                  <label for="wlTimePref">Franja preferida</label>
+                  <select id="wlTimePref" class="select">
+                    <option value="cualquiera">Cualquier horario</option>
+                    <option value="manana">Mañana (antes 14:00)</option>
+                    <option value="tarde">Tarde (desde 14:00)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="wlService">Servicio</label>
+                  <select id="wlService" class="select">${serviceOptions}</select>
+                </div>
+                <div class="field">
+                  <label for="wlPro">Profesional preferido</label>
+                  <select id="wlPro" class="select">${proOptions}</select>
+                </div>
+              </div>
+              <div class="field">
+                <label for="wlNotes">Notas (opcional)</label>
+                <input type="text" id="wlNotes" class="input" placeholder="Ej. Urgente, puede acercarse en 20 min" />
+              </div>
+            </form>
+          `,
+          footerHtml: `
+            <button type="button" class="btn btn-soft" id="btnCancelWl">Cancelar</button>
+            <button type="submit" form="waitlistForm" class="btn btn-accent">Guardar en espera</button>
+          `
+        });
+
+        const wlName = document.getElementById('wlName');
+        const wlPrefix = document.getElementById('wlPrefix');
+        const wlPhone = document.getElementById('wlPhone');
+        wlName.addEventListener('change', () => {
+          const match = state.clients.find(c => c.name.toLowerCase() === wlName.value.trim().toLowerCase());
+          if (match) {
+            wlPrefix.value = match.phonePrefix;
+            wlPhone.value = match.phone;
+          }
+        });
+
+        document.getElementById('btnCancelWl').addEventListener('click', closeModal);
+        document.getElementById('waitlistForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const name = wlName.value.trim();
+          const phone = wlPhone.value.trim();
+          const date = document.getElementById('wlDate').value;
+          const srvId = document.getElementById('wlService').value;
+          const proId = document.getElementById('wlPro').value;
+
+          if (!name || phone.replace(/\D/g, '').length < 6) {
+            document.getElementById('wlError').innerHTML = `<div class="alert-box alert-error">Indica nombre y teléfono válido (mínimo 6 dígitos).</div>`;
+            return;
+          }
+          if (!date || date < todayISO) {
+            document.getElementById('wlError').innerHTML = `<div class="alert-box alert-error">No se puede apuntar en lista de espera en días pasados.</div>`;
+            return;
+          }
+
+          const srv = state.services.find(s => s.id === srvId);
+          ensureClientFromAppointment(name, wlPrefix.value, phone);
+          state.waitlist.push({
+            id: uid('wl'),
+            clientName: name,
+            clientPrefix: wlPrefix.value,
+            clientPhone: phone,
+            date,
+            serviceId: srv.id,
+            serviceName: srv.name,
+            professionalId: proId,
+            timePref: document.getElementById('wlTimePref').value,
+            notes: document.getElementById('wlNotes').value.trim(),
+            createdAt: new Date().toISOString()
+          });
+          saveState();
+          closeModal();
+          renderActiveView();
+          showToast(`${name} añadido a la lista de espera del ${formatDateES(date)}.`, 'success');
+        });
+      }
+
+      function openDayWaitlistSummaryModal(dateISO) {
+        const list = getWaitlistForDate(dateISO);
+        openModal({
+          title: `Lista de espera · ${formatDateES(dateISO)}`,
+          bodyHtml: list.length === 0
+            ? `<p style="color:var(--text-secondary)">No hay pacientes en espera para este día.</p>`
+            : `<div class="history-list">
+                ${list.map(w => {
+                  const pro = w.professionalId === 'any' ? null : state.professionals.find(p => p.id === w.professionalId);
+                  return `
+                    <div class="history-item">
+                      <div>
+                        <div style="font-weight:700; font-size:0.92rem">${escapeHtml(w.clientName)} <span class="tabular" style="font-weight:500; color:var(--text-secondary)">(${escapeHtml(w.clientPrefix)} ${escapeHtml(w.clientPhone)})</span></div>
+                        <div style="font-size:0.8rem; color:var(--text-secondary)">
+                          ${escapeHtml(w.serviceName)} · ${pro ? escapeHtml(pro.name) : 'Cualquier profesional'} · ${TIME_PREF_LABELS[w.timePref] || ''}
+                        </div>
+                        ${w.notes ? `<div style="font-size:0.76rem; color:var(--text-muted)">${escapeHtml(w.notes)}</div>` : ''}
+                      </div>
+                      <div style="display:flex; gap:6px; flex-wrap:wrap">
+                        <a href="${buildWaitlistWhatsAppLink(w)}" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-sm">WhatsApp</a>
+                        <button class="btn btn-primary btn-sm" data-wl-book="${w.id}">Agendar</button>
+                        <button class="btn btn-danger btn-sm" data-wl-del="${w.id}">Quitar</button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>`,
+          footerHtml: `
+            <button type="button" class="btn btn-accent" id="btnAddMoreWl">+ Añadir persona</button>
+            <button type="button" class="btn btn-soft" id="btnCloseWlDay">Cerrar</button>
+          `
+        });
+
+        document.getElementById('btnCloseWlDay').addEventListener('click', closeModal);
+        document.getElementById('btnAddMoreWl').addEventListener('click', () => {
+          closeModal();
+          openWaitlistModal(dateISO);
+        });
+        modalBody.querySelectorAll('[data-wl-book]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const w = state.waitlist.find(x => x.id === btn.dataset.wlBook);
+            if (!w) return;
+            closeModal();
+            openAppointmentModal({
+              waitlistId: w.id,
+              clientName: w.clientName,
+              clientPrefix: w.clientPrefix,
+              clientPhone: w.clientPhone,
+              date: w.date,
+              serviceId: w.serviceId,
+              professionalId: w.professionalId !== 'any' ? w.professionalId : undefined
+            });
+          });
+        });
+        modalBody.querySelectorAll('[data-wl-del]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.waitlist = state.waitlist.filter(x => x.id !== btn.dataset.wlDel);
+            saveState();
+            renderActiveView();
+            openDayWaitlistSummaryModal(dateISO);
+          });
+        });
+      }
+
+      /**
+       * Al cancelar una cita, comprueba si hay personas en lista de espera ese día y lanza un aviso inmediato.
+       */
+      function checkWaitlistOnCancel(cancelledAppt) {
+        const waiting = getWaitlistForDate(cancelledAppt.date, cancelledAppt.professionalId);
+        if (waiting.length === 0) return;
+
+        const freedPro = state.professionals.find(p => p.id === cancelledAppt.professionalId);
+        showToast(`Aviso: ${waiting.length} persona(s) en lista de espera para el ${formatDateES(cancelledAppt.date)}.`, 'info');
+
+        openModal({
+          title: '¡Hueco liberado! Lista de espera',
+          bodyHtml: `
+            <div class="alert-box alert-info">
+              <div>
+                Se canceló la cita del <strong class="tabular">${formatDateES(cancelledAppt.date)}</strong> a las <strong class="tabular">${cancelledAppt.startTime} h</strong>
+                con <strong>${escapeHtml(freedPro ? freedPro.name : 'profesional')}</strong> (${escapeHtml(cancelledAppt.serviceName)}).
+                <strong>${waiting.length}</strong> ${waiting.length === 1 ? 'persona esperaba' : 'personas esperaban'} ese día:
+              </div>
+            </div>
+            <div class="history-list">
+              ${waiting.map(w => {
+                const matchPro = w.professionalId === cancelledAppt.professionalId || w.professionalId === 'any';
+                const proObj = w.professionalId === 'any' ? null : state.professionals.find(p => p.id === w.professionalId);
+                return `
+                  <div class="history-item">
+                    <div>
+                      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap">
+                        <strong>${escapeHtml(w.clientName)}</strong>
+                        ${matchPro ? '<span class="pill-tag clinic">Coincide con hueco</span>' : ''}
+                      </div>
+                      <div class="tabular" style="font-size:0.8rem; color:var(--text-secondary)">
+                        ${escapeHtml(w.clientPrefix)} ${escapeHtml(w.clientPhone)} · ${escapeHtml(w.serviceName)} · ${proObj ? escapeHtml(proObj.name) : 'Cualquier profesional'}
+                      </div>
+                      ${w.notes ? `<div style="font-size:0.76rem; color:var(--text-muted)">${escapeHtml(w.notes)}</div>` : ''}
+                    </div>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap">
+                      <a href="${buildWaitlistWhatsAppLink(w, cancelledAppt)}" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-sm">Avisar por WhatsApp</a>
+                      <button type="button" class="btn btn-primary btn-sm" data-fill-slot="${w.id}">Agendar en este hueco</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `,
+          footerHtml: `<button type="button" class="btn btn-soft" id="btnCloseCancelWaitlist">Cerrar</button>`
+        });
+
+        document.getElementById('btnCloseCancelWaitlist').addEventListener('click', closeModal);
+        modalBody.querySelectorAll('[data-fill-slot]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const w = state.waitlist.find(x => x.id === btn.dataset.fillSlot);
+            if (!w) return;
+            closeModal();
+            openAppointmentModal({
+              waitlistId: w.id,
+              clientName: w.clientName,
+              clientPrefix: w.clientPrefix,
+              clientPhone: w.clientPhone,
+              date: cancelledAppt.date,
+              startTime: cancelledAppt.startTime,
+              professionalId: cancelledAppt.professionalId,
+              serviceId: w.serviceId
+            });
+          });
+        });
+      }
+
+      /* =======================================================================
          RENDER VISTA 3: CLIENTES Y RECUPERACIÓN (>30 DÍAS)
          ======================================================================= */
       function renderClients() {
         const container = document.getElementById('clientsListContainer');
         const q = uiState.clientSearch.trim().toLowerCase();
+
+        if (uiState.clientFilter === 'waitlist') {
+          const wl = state.waitlist
+            .filter(w => !q || `${w.clientName} ${w.clientPrefix} ${w.clientPhone} ${w.serviceName}`.toLowerCase().includes(q))
+            .sort((a, b) => a.date.localeCompare(b.date));
+
+          if (wl.length === 0) {
+            container.innerHTML = `
+              <div class="empty-state">
+                <h2 class="section-title">Lista de espera vacía</h2>
+                <p>Apunta aquí a pacientes que desean cita en un día sin huecos. Si se cancela una cita ese día, recibirás un aviso automático.</p>
+                <button class="btn btn-accent" id="btnEmptyAddWl">+ Añadir a lista de espera</button>
+              </div>
+            `;
+            document.getElementById('btnEmptyAddWl').addEventListener('click', () => openWaitlistModal());
+            return;
+          }
+
+          container.innerHTML = `
+            <div class="cards-grid">
+              ${wl.map(w => {
+                const pro = w.professionalId === 'any' ? null : state.professionals.find(p => p.id === w.professionalId);
+                return `
+                  <article class="entity-card">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px">
+                      <div>
+                        <h3 style="font-family:Inter,sans-serif; font-weight:700; font-size:1rem">${escapeHtml(w.clientName)}</h3>
+                        <div class="tabular" style="font-size:0.83rem; color:var(--text-secondary)">
+                          ${escapeHtml(w.clientPrefix)} ${escapeHtml(w.clientPhone)}
+                        </div>
+                      </div>
+                      <span class="pill-tag recover tabular">${formatDateES(w.date)}</span>
+                    </div>
+                    <div style="font-size:0.82rem; color:var(--text-secondary); display:grid; gap:3px">
+                      <div>Servicio: <strong>${escapeHtml(w.serviceName)}</strong></div>
+                      <div>Profesional: <strong>${pro ? escapeHtml(pro.name) : 'Cualquier profesional'}</strong></div>
+                      <div>Horario: <strong>${TIME_PREF_LABELS[w.timePref] || 'Cualquier horario'}</strong></div>
+                      ${w.notes ? `<div>Notas: ${escapeHtml(w.notes)}</div>` : ''}
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:auto">
+                      <button class="btn btn-primary btn-sm" data-wl-card-book="${w.id}">Agendar</button>
+                      <a href="${buildWaitlistWhatsAppLink(w)}" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-sm">WhatsApp</a>
+                      <button class="btn btn-danger btn-sm" data-wl-card-del="${w.id}">Quitar</button>
+                    </div>
+                  </article>
+                `;
+              }).join('')}
+            </div>
+          `;
+
+          container.querySelectorAll('[data-wl-card-book]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const w = state.waitlist.find(x => x.id === btn.dataset.wlCardBook);
+              if (!w) return;
+              openAppointmentModal({
+                waitlistId: w.id,
+                clientName: w.clientName,
+                clientPrefix: w.clientPrefix,
+                clientPhone: w.clientPhone,
+                date: w.date,
+                serviceId: w.serviceId,
+                professionalId: w.professionalId !== 'any' ? w.professionalId : undefined
+              });
+            });
+          });
+
+          container.querySelectorAll('[data-wl-card-del]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              state.waitlist = state.waitlist.filter(x => x.id !== btn.dataset.wlCardDel);
+              saveState();
+              renderActiveView();
+              showToast('Eliminado de la lista de espera.', 'info');
+            });
+          });
+          return;
+        }
 
         const enriched = state.clients
           .map(c => ({ client: c, stats: getClientStats(c) }))
@@ -4041,10 +4511,54 @@
           });
         }
 
+        // Lista de espera de ejemplo (para hoy y mañana) para probar avisos al cancelar
+        const waitlistDemo = [
+          {
+            id: uid('wl'),
+            clientName: 'Beatriz Salgado',
+            clientPrefix: '+34',
+            clientPhone: '611223344',
+            date: todayISO,
+            serviceId: services[1].id,
+            serviceName: services[1].name,
+            professionalId: pros[0].id,
+            timePref: 'tarde',
+            notes: 'Puede venir con 15 min de aviso',
+            createdAt: today.toISOString()
+          },
+          {
+            id: uid('wl'),
+            clientName: 'Hugo Velasco',
+            clientPrefix: '+34',
+            clientPhone: '677889900',
+            date: todayISO,
+            serviceId: services[2].id,
+            serviceName: services[2].name,
+            professionalId: 'any',
+            timePref: 'cualquiera',
+            notes: 'Molestia en gemelo',
+            createdAt: today.toISOString()
+          },
+          {
+            id: uid('wl'),
+            clientName: 'Nuria Paredes',
+            clientPrefix: '+34',
+            clientPhone: '688123456',
+            date: addDays(todayISO, 1),
+            serviceId: services[0].id,
+            serviceName: services[0].name,
+            professionalId: pros[1].id,
+            timePref: 'manana',
+            notes: 'Valoración inicial de espalda',
+            createdAt: today.toISOString()
+          }
+        ];
+
         state.professionals = pros;
         state.services = services;
         state.clients = clients;
         state.appointments = appointments;
+        state.waitlist = waitlistDemo;
         uiState.selectedDate = todayISO;
 
         saveState();
@@ -4081,7 +4595,8 @@
               services: data.services,
               professionals: data.professionals,
               clients: Array.isArray(data.clients) ? data.clients : [],
-              appointments: data.appointments
+              appointments: data.appointments,
+              waitlist: Array.isArray(data.waitlist) ? data.waitlist : []
             };
             saveState();
             renderActiveView();
@@ -4109,9 +4624,11 @@
         btn.addEventListener('click', () => switchView(btn.dataset.view));
       });
 
-      // Botones globales de nueva cita
+      // Botones globales de nueva cita y lista de espera
       document.getElementById('sidebarNewApptBtn').addEventListener('click', () => openAppointmentModal());
       document.getElementById('topbarNewApptBtn').addEventListener('click', () => openAppointmentModal());
+      document.getElementById('btnAgendaWaitlist').addEventListener('click', () => openWaitlistModal(uiState.selectedDate));
+      document.getElementById('btnAddWaitlist').addEventListener('click', () => openWaitlistModal());
 
       // Controles de Agenda
       document.getElementById('btnToday').addEventListener('click', () => {
@@ -4177,6 +4694,99 @@
       setInterval(() => {
         if (uiState.activeView === 'agenda') renderAgenda();
       }, 60000);
+
+      /* =======================================================================
+         PWA: INSTALACIÓN EN MÓVIL, SERVICE WORKER Y ESTADO SIN CONEXIÓN
+         ======================================================================= */
+      let deferredInstallPrompt = null;
+      const topbarInstallBtn = document.getElementById('topbarInstallBtn');
+      const settingsInstallBtn = document.getElementById('btnInstallPwaSettings');
+      const pwaStatusTag = document.getElementById('pwaStatusTag');
+      const pwaModeHint = document.getElementById('pwaModeHint');
+      const offlineBadge = document.getElementById('offlineBadge');
+
+      function updateConnectivityUI() {
+        const online = typeof navigator !== 'undefined' ? navigator.onLine : true;
+        if (offlineBadge) offlineBadge.classList.toggle('show', !online);
+      }
+
+      function updatePwaUI() {
+        if (!pwaStatusTag || !pwaModeHint) return;
+        const isStandalone = typeof window !== 'undefined' && (
+          (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+          (window.navigator && window.navigator.standalone === true)
+        );
+        if (isStandalone) {
+          pwaStatusTag.textContent = 'Instalada';
+          pwaStatusTag.className = 'pill-tag clinic';
+          pwaModeHint.textContent = 'La aplicación ya se está ejecutando en modo app independiente.';
+          if (settingsInstallBtn) settingsInstallBtn.style.display = 'none';
+          if (topbarInstallBtn) topbarInstallBtn.style.display = 'none';
+        } else if (deferredInstallPrompt) {
+          pwaStatusTag.textContent = 'Lista para instalar';
+          pwaStatusTag.className = 'pill-tag clinic';
+          pwaModeHint.textContent = 'Pulsa "Instalar como app" para añadirla a tu pantalla de inicio.';
+        } else {
+          pwaStatusTag.textContent = 'Modo web / offline listo';
+          pwaStatusTag.className = 'pill-tag';
+          pwaModeHint.textContent = 'En iPhone/Safari: Compartir → "Añadir a pantalla de inicio". En Android/Chrome: menú ⋮ → "Instalar aplicación".';
+        }
+      }
+
+      async function triggerPwaInstall() {
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          const choice = await deferredInstallPrompt.userChoice;
+          if (choice && choice.outcome === 'accepted') {
+            showToast('¡Citas Fisioterapia instalada!', 'success');
+          }
+          deferredInstallPrompt = null;
+          if (topbarInstallBtn) topbarInstallBtn.style.display = 'none';
+          updatePwaUI();
+        } else {
+          openModal({
+            title: 'Instalar Citas Fisioterapia como App',
+            bodyHtml: `
+              <div style="display:grid; gap:10px; font-size:0.9rem; color:var(--text-secondary)">
+                <p><strong>Android (Chrome / Edge):</strong> abre el menú <strong>⋮</strong> del navegador y pulsa <strong>"Instalar aplicación"</strong> o <strong>"Añadir a pantalla de inicio"</strong>.</p>
+                <p><strong>iPhone / iPad (Safari):</strong> pulsa el botón <strong>Compartir</strong> (cuadrado con flecha hacia arriba) y selecciona <strong>"Añadir a pantalla de inicio"</strong>.</p>
+                <p><strong>Ordenador (Chrome / Edge):</strong> haz clic en el icono de instalación en la barra de direcciones.</p>
+                <p style="font-size:0.8rem; color:var(--text-muted)">Nota: para activar el Service Worker sin conexión, abre la app desde HTTPS o localhost (en modo archivo local tus datos igualmente permanecen guardados en el dispositivo).</p>
+              </div>
+            `,
+            footerHtml: `<button type="button" class="btn btn-primary" id="btnClosePwaHelp">Entendido</button>`
+          });
+          document.getElementById('btnClosePwaHelp').addEventListener('click', closeModal);
+        }
+      }
+
+      if (typeof window !== 'undefined') {
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          deferredInstallPrompt = e;
+          if (topbarInstallBtn) topbarInstallBtn.style.display = 'inline-flex';
+          updatePwaUI();
+        });
+        window.addEventListener('appinstalled', () => {
+          deferredInstallPrompt = null;
+          if (topbarInstallBtn) topbarInstallBtn.style.display = 'none';
+          updatePwaUI();
+          showToast('Aplicación instalada en tu dispositivo.', 'success');
+        });
+        window.addEventListener('online', updateConnectivityUI);
+        window.addEventListener('offline', updateConnectivityUI);
+
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+          navigator.serviceWorker.register('./sw.js').catch((err) => {
+            console.warn('No se pudo registrar el Service Worker:', err);
+          });
+        }
+      }
+
+      if (topbarInstallBtn) topbarInstallBtn.addEventListener('click', triggerPwaInstall);
+      if (settingsInstallBtn) settingsInstallBtn.addEventListener('click', triggerPwaInstall);
+      updateConnectivityUI();
+      updatePwaUI();
 
       // Render inicial
       renderActiveView();
